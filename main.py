@@ -10,7 +10,21 @@ import argparse
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
+
+# WeasyPrint loads Pango/GLib while converting spreadsheet files.  Homebrew's
+# libraries are not always visible to uv-managed Python installations on macOS.
+if sys.platform == "darwin":
+    for homebrew_lib in (Path("/opt/homebrew/lib"), Path("/usr/local/lib")):
+        if homebrew_lib.is_dir():
+            fallback_paths = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "").split(
+                os.pathsep
+            )
+            if str(homebrew_lib) not in fallback_paths:
+                os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = os.pathsep.join(
+                    [str(homebrew_lib), *filter(None, fallback_paths)]
+                )
 
 from bs4 import BeautifulSoup
 from PIL import ImageDraw
@@ -124,6 +138,8 @@ def draw_bounding_boxes(
     output_dir: Path,
     file_stem: str,
     draw_chars: bool,
+    keep_page_pngs: bool,
+    create_annotated_pdf: bool,
 ):
     img_dir = output_dir / "annotated_pages"
     img_dir.mkdir(parents=True, exist_ok=True)
@@ -146,8 +162,8 @@ def draw_bounding_boxes(
         image.save(image_path)
         annotated_images.append(image.convert("RGB"))
 
-    if annotated_images:
-        pdf_path = img_dir / f"{file_stem}_annotated.pdf"
+    pdf_path = img_dir / f"{file_stem}_annotated.pdf"
+    if annotated_images and create_annotated_pdf:
         first_image, *remaining_images = annotated_images
         first_image.save(
             pdf_path,
@@ -155,9 +171,18 @@ def draw_bounding_boxes(
             append_images=remaining_images,
             resolution=150.0,
         )
-        return {"annotated_pages": str(img_dir), "annotated_pdf": str(pdf_path)}
+    elif pdf_path.exists():
+        # Remove a combined PDF left by an older run; spreadsheets are PNG-only.
+        pdf_path.unlink()
 
-    return {"annotated_pages": str(img_dir), "annotated_pdf": None}
+    if not keep_page_pngs:
+        for image_path in img_dir.glob("page_*.png"):
+            image_path.unlink()
+
+    return {
+        "annotated_pages": str(img_dir) if keep_page_pngs else None,
+        "annotated_pdf": str(pdf_path) if pdf_path.exists() else None,
+    }
 
 
 def iter_supported_files(input_path: Path):
@@ -199,12 +224,15 @@ def evaluate_file(
 
     annotated = {}
     if draw:
+        is_spreadsheet = input_path.suffix.lower() == ".xlsx"
         annotated = draw_bounding_boxes(
             document=document,
             pages_out=pages_out,
             output_dir=file_output_dir,
             file_stem=input_path.stem,
             draw_chars=draw_chars,
+            keep_page_pngs=is_spreadsheet,
+            create_annotated_pdf=not is_spreadsheet,
         )
 
     total_chars = sum(

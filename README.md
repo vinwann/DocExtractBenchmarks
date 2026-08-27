@@ -28,10 +28,11 @@ uv run main.py --ocr --draw --mode balanced
 uv run main.py --ocr --draw --inference_backend llamacpp
 ```
 
-`--draw` saves annotated page PNGs and a combined annotated PDF inside each
-document's output folder. Blue boxes show extracted line bounds. `--draw_chars`
-also overlays red character boxes. When drawing is enabled, `summary.json`
-includes `annotated_pages` and `annotated_pdf` paths for each file.
+`--draw` saves annotated page PNGs for spreadsheets. For PDFs it builds a
+combined annotated PDF and then removes the intermediate page PNGs. Blue boxes
+show extracted line bounds. `--draw_chars` also overlays red character boxes.
+When drawing is enabled, `summary.json` includes the applicable
+`annotated_pages` or `annotated_pdf` path for each file.
 
 Use `--ocr` for scanned documents or files without a usable embedded text layer.
 OCR results usually include block-level boxes and text, not per-character boxes.
