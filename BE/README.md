@@ -1,8 +1,65 @@
-# Document evaluation
+# Document extraction API
 
-This evaluates supported files in `Resources/` and saves character bounding-box JSON files in `evaluations/`.
+This FastAPI backend extracts text and bounding boxes from PDF and XLSX files.
+Long-running extraction is handled by a serialized background job queue so the
+HTTP request returns immediately and local OCR models do not compete for memory.
 
-Run the default batch evaluation:
+## Start the server
+
+Install dependencies and start the development server from `BE`:
+
+```bash
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Open the interactive API at <http://127.0.0.1:8000/docs> or check health:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+Upload a document. The response is `202 Accepted` with a job ID:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/jobs \
+  -F 'file=@Resources/example.pdf' \
+  -F 'draw=true' \
+  -F 'draw_chars=true'
+```
+
+For OCR on macOS:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/jobs \
+  -F 'file=@Resources/scanned.pdf' \
+  -F 'ocr=true' \
+  -F 'draw=true' \
+  -F 'inference_backend=llamacpp'
+```
+
+Poll the returned job ID:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/jobs/JOB_ID
+```
+
+The completed response lists artifact paths. Download one with:
+
+```bash
+curl -OJ http://127.0.0.1:8000/api/v1/jobs/JOB_ID/artifacts/ARTIFACT_PATH
+```
+
+Uploaded files and API artifacts are stored in ignored `.data/` directories.
+Jobs are held in memory, so job status does not survive a server restart.
+
+## CLI
+
+The original CLI remains available and uses the same processing modules as the
+API. It evaluates supported files in `Resources/` and saves results in
+`evaluations/`.
+
+Run the default batch evaluation from `BE`:
 
 ```bash
 uv run main.py

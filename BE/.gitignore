@@ -80,3 +80,4 @@ keys/
 # macOS metadata
 .DS_Store
 evaluations
+.data/

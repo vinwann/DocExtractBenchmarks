@@ -4,7 +4,7 @@
 line-length = 150
 
 # Target the specific Python version you're using.
-target-version = "py313"
+target-version = "py312"
 
 # Exclude common directories, virtual environments, and build artifacts.
 # Added common cache/temp dirs.
