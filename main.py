@@ -1,11 +1,3 @@
-"""
-Extract character/letter bounding boxes from Marker and draw them on page images.
-
-Works best for digital PDFs with an embedded text layer. For scanned PDFs/images,
-Marker's OCR path does not return true per-character boxes. XLSX files are first
-rendered to a PDF internally, so boxes refer to that rendered PDF layout.
-"""
-
 import argparse
 import json
 import os
