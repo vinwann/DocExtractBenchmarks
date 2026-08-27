@@ -24,13 +24,8 @@ Three parsing services are available:
 
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/)
-- macOS, Linux, or Windows
+- macOS
 
-On macOS, install Pango for XLSX rendering:
-
-```bash
-brew install pango
-```
 
 OCR on Apple Silicon uses llama.cpp:
 
