@@ -1,11 +1,11 @@
 # Document Extractor frontend
 
-Streamlit interface for the FastAPI service in `../BE`.
+Streamlit interface for the FastAPI service in `../DocExtractBenchmarks-api`.
 
 Start the backend in one terminal:
 
 ```bash
-cd BE
+cd DocExtractBenchmarks-api
 uv sync
 uv run uvicorn src.main:app --reload
 ```
@@ -13,7 +13,7 @@ uv run uvicorn src.main:app --reload
 Start the frontend in a second terminal:
 
 ```bash
-cd FE
+cd DocExtractBenchmarks-web
 uv sync
 uv run streamlit run app.py
 ```

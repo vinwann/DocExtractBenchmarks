@@ -15,7 +15,8 @@ and `artifacts.py` extracts bounding boxes and renders annotated page images.
 
 ## Start the server
 
-Install dependencies and start the development server from `BE`:
+Install dependencies and start the development server from
+`DocExtractBenchmarks-api`:
 
 ```bash
 uv sync
@@ -69,7 +70,7 @@ The original CLI remains available and uses the same processing modules as the
 API. It evaluates supported files in `Resources/` and saves results in
 `evaluations/`.
 
-Run the default batch evaluation from `BE`:
+Run the default batch evaluation from `DocExtractBenchmarks-api`:
 
 ```bash
 uv run python -m src.cli
