@@ -1,5 +1,5 @@
 [project]
-name = "document-extraction-frontend"
+name = "DocExtractBenchmark-web"
 version = "0.1.0"
 description = "Streamlit frontend for the document extraction API"
 requires-python = ">=3.12"
