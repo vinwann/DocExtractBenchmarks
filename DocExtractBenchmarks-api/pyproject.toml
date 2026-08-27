@@ -9,6 +9,7 @@ dependencies = [
 	"google-genai>=1.0.0",
 	"marker-pdf[full]>=2.0.0",
 	"mistralai>=2.9.4",
+	"mlx-vlm>=0.6.8",
 	"pypdfium2>=5.10.1",
 	"python-dotenv>=1.0.0",
 	"python-multipart>=0.0.32",

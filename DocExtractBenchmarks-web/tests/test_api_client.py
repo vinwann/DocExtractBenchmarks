@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from api_client import BackendClient, BackendError
-from app import backend_page_range, decode_json_artifact, extracted_pages, image_page_index
+from app import backend_page_range, decode_json_artifact, extracted_pages, image_page_index, renderable_markdown
 
 
 def test_health_and_job_status() -> None:
@@ -91,3 +91,17 @@ def test_mistral_pages_use_reading_order_blocks() -> None:
 def test_generated_image_name_contains_page_index() -> None:
     assert image_page_index("report/annotated_pages/page_12.png") == 12
     assert image_page_index("report/preview.png") is None
+
+
+def test_escaped_ocr_html_table_is_converted_to_markdown() -> None:
+    markdown = (
+        r'Before\n\n\<table>\<tr>\<td colspan="2">Beginning\</td>\<td>Ending\</td>\</tr>'
+        r'\<tr>\<td>Profit\</td>\<td>66%\</td>\<td>67%\</td>\</tr>\</table>\n\nAfter'
+    )
+
+    rendered = renderable_markdown(markdown)
+
+    assert r"\<table>" not in rendered
+    assert "| Beginning |  | Ending |" in rendered
+    assert "| --- | --- | --- |" in rendered
+    assert "| Profit | 66% | 67% |" in rendered

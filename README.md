@@ -12,11 +12,13 @@ DocExtractBenchmarks/
 └── DocExtractBenchmarks-web/  # Streamlit user interface
 ```
 
-Two parsing services are available:
+Three parsing services are available:
 
 - **Marker** processes PDF and XLSX files locally and can use Surya OCR.
 - **Mistral OCR 4.1** processes PDFs through Mistral's hosted API and returns
   paragraph-level bounding boxes and confidence scores.
+- **Unlimited-OCR (MLX)** processes PDFs locally on Apple Silicon using Baidu's
+  Unlimited-OCR model and MLX Community weights.
 
 ## Requirements
 
@@ -60,6 +62,15 @@ MISTRAL_OCR_MODEL=mistral-ocr-4-1
 
 Mistral OCR is a paid hosted API. Uploaded PDFs are sent to Mistral when that
 service is selected; Marker remains the local-processing option.
+
+Unlimited-OCR MLX requires an Apple Silicon Mac. Its first run downloads the
+default 4-bit model (about 2.29 GiB) from Hugging Face. The model is cached for
+later runs and loaded once per backend process. Optional `.env` overrides are:
+
+```dotenv
+UNLIMITED_OCR_MLX_MODEL=mlx-community/Unlimited-OCR-4bit
+UNLIMITED_OCR_MAX_TOKENS=8192
+```
 
 ## Run the application
 
@@ -114,13 +125,62 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 
 ## Using the interface
 
-1. Upload a `.pdf` or `.xlsx` file.
-2. Select Marker or Mistral OCR 4.1 as the parsing service.
-3. Choose all pages, one page, or a page range.
-4. Enable OCR for scanned documents.
-5. Enable drawing for annotated page PNGs.
-6. Optionally enable character boxes for digital PDFs with embedded text.
-7. Select **Process document**.
+1. Select a parsing service and page scope.
+2. Upload a `.pdf` or `.xlsx` file. Mistral OCR and Unlimited-OCR accept PDFs;
+   use Marker for Excel workbooks.
+3. Configure the applicable extraction and visualization settings.
+4. Select **Process document**.
+
+### Parsing service
+
+| Service | Processing location | Input | Best suited to |
+| --- | --- | --- | --- |
+| **Marker** | Local | PDF and XLSX | Embedded PDF text, general extraction, and optional OCR |
+| **Mistral OCR 4.1** | Mistral hosted API | PDF | High-quality OCR and structured Markdown without local model requirements |
+| **Unlimited-OCR (MLX)** | Local Apple Silicon | PDF | Private local OCR using an MLX vision-language model |
+
+Mistral uploads the selected PDF to Mistral and requires `MISTRAL_API_KEY`.
+Unlimited-OCR keeps document inference local, but its model weights are obtained
+from Hugging Face on the first run. The 4-bit model uses less unified memory
+than the BF16 model and is the recommended default.
+
+### Page selection
+
+- **All pages** processes the entire document.
+- **Single page** processes the page entered in **Page number**.
+- **Page range** processes every page from **First page** through **Last page**,
+  inclusive.
+
+Page numbers in the web interface are one-based, matching the numbers people
+normally see in a PDF viewer. For example, entering page `10` processes the
+tenth PDF page. The CLI and API use zero-based indexes, so the same page is `9`
+there. A printed page label inside a form (such as “Page 5”) does not necessarily
+match its physical position in the PDF.
+
+### Extraction settings
+
+| Setting | Applies to | Description |
+| --- | --- | --- |
+| **OCR** | Marker | Enables OCR for scans or image-only pages. It is always enabled for Mistral and Unlimited-OCR. |
+| **Mode: fast** | Marker | Prioritizes speed. Use it for simpler documents or quick checks. |
+| **Mode: balanced** | Marker | Uses the normal quality/speed tradeoff and is the recommended default when OCR is enabled. |
+| **OCR backend: llamacpp** | Marker OCR | Runs the OCR language-model component with llama.cpp; recommended on Apple Silicon. |
+| **OCR backend: vllm** | Marker OCR | Uses vLLM; intended for a compatible NVIDIA/CUDA environment. |
+| **OCR helper device: cpu** | Marker OCR | Runs supporting OCR work on the CPU; use this on macOS. |
+| **OCR helper device: cuda** | Marker OCR | Runs supporting OCR work on a CUDA GPU. |
+
+Settings that do not apply to the selected parser remain visible but disabled.
+For example, **Mode**, **OCR backend**, and **OCR helper device** do not affect
+Mistral OCR or Unlimited-OCR.
+
+### Visualization settings
+
+- **Draw bounding boxes** creates a PNG preview for each processed page and
+  overlays the regions detected by the selected parser. Disable it when only
+  JSON/Markdown output is needed.
+- **Draw character boxes** is available only with Marker. It requests
+  per-character boxes where the source and parser can provide them; OCR output
+  commonly has only block- or line-level geometry.
 
 The frontend polls the background job until processing completes, then shows:
 
@@ -133,6 +193,20 @@ The frontend polls the background job until processing completes, then shows:
 Blue boxes represent text lines. Red boxes represent characters when character
 drawing is available. OCR generally returns block or line boxes rather than true
 per-character boxes.
+
+The result viewer contains three tabs:
+
+- **Text Output** shows literal extracted content and is useful for copying or
+  diagnosing OCR output.
+- **Markdown** renders headings, lists, and tables. Unlimited-OCR sometimes
+  returns HTML table tags; the frontend converts those tags to safe Markdown
+  tables for display.
+- **Page JSON** shows the complete page record, including raw Markdown, blocks,
+  coordinates, and page dimensions.
+
+After updating frontend code, fully stop and restart Streamlit before checking
+an existing job. Streamlit may otherwise continue serving the previously loaded
+renderer. Existing JSON artifacts do not need to be processed again.
 
 ## OCR settings on macOS
 
@@ -176,6 +250,18 @@ uv run python -m src.cli "path/to/document.pdf" \
 ```
 
 Mistral OCR supports PDF input in this application. Use Marker for XLSX files.
+
+Unlimited-OCR MLX example:
+
+```bash
+uv run python -m src.cli "path/to/document.pdf" \
+  --parser_library unlimited_ocr_mlx \
+  --draw \
+  --page_range "0"
+```
+
+Start with one page because the first command downloads the model and local VLM
+inference is considerably heavier than ordinary embedded-text extraction.
 
 Page ranges passed to the CLI are zero-based:
 

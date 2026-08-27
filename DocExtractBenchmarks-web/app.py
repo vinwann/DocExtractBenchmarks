@@ -3,6 +3,7 @@
 import json
 import os
 import re
+from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Any
@@ -15,6 +16,65 @@ from api_client import BackendClient, BackendError
 DEFAULT_BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
 TERMINAL_STATES = {"succeeded", "failed"}
 PAGE_IMAGE_PATTERN = re.compile(r"page_(\d+)\.png$", re.IGNORECASE)
+ESCAPED_TABLE_PATTERN = re.compile(r"\\?<table\b.*?\\?</table\\?>", re.IGNORECASE | re.DOTALL)
+
+
+class _TableParser(HTMLParser):
+    """Collect text cells from the simple HTML tables returned by OCR models."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
+        self._colspan = 1
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "tr":
+            self._row = []
+        elif tag.lower() in {"td", "th"} and self._row is not None:
+            self._cell = []
+            attributes = dict(attrs)
+            try:
+                self._colspan = max(1, int(attributes.get("colspan") or 1))
+            except ValueError:
+                self._colspan = 1
+        elif tag.lower() == "br" and self._cell is not None:
+            self._cell.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if self._cell is not None:
+            self._cell.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in {"td", "th"} and self._row is not None and self._cell is not None:
+            value = " ".join("".join(self._cell).split()).replace("|", r"\|")
+            self._row.append(value)
+            self._row.extend([""] * (self._colspan - 1))
+            self._cell = None
+            self._colspan = 1
+        elif tag.lower() == "tr" and self._row is not None:
+            self.rows.append(self._row)
+            self._row = None
+
+
+def renderable_markdown(markdown: str) -> str:
+    """Convert escaped OCR HTML tables to safe Markdown tables."""
+
+    def replace_table(match: re.Match[str]) -> str:
+        html = re.sub(r"\\(?=</?(?:table|thead|tbody|tfoot|tr|td|th)\b)", "", match.group())
+        parser = _TableParser()
+        parser.feed(html)
+        rows = parser.rows
+        if not rows:
+            return match.group()
+        width = max(len(row) for row in rows)
+        padded = [row + [""] * (width - len(row)) for row in rows]
+        lines = [f"| {' | '.join(row)} |" for row in padded]
+        lines.insert(1, f"| {' | '.join(['---'] * width)} |")
+        return "\n".join(lines)
+
+    return ESCAPED_TABLE_PATTERN.sub(replace_table, markdown)
 
 
 def initialize_state() -> None:
@@ -152,7 +212,7 @@ def render_page_comparison(
             st.text(output["text"] or "No text was extracted from this page.")
         with markdown_tab:
             if output["markdown"]:
-                st.markdown(output["markdown"])
+                st.markdown(renderable_markdown(output["markdown"]))
             else:
                 st.info("This parser did not return Markdown for this page.")
         with json_tab:
@@ -246,11 +306,12 @@ def upload_form() -> None:
     """Render upload and processing controls."""
     parser_library = st.segmented_control(
         "Parsing service",
-        ["marker", "mistral_ocr"],
+        ["marker", "mistral_ocr", "unlimited_ocr_mlx"],
         default="marker",
         format_func=lambda value: {
             "marker": "Marker",
             "mistral_ocr": "Mistral OCR 4.1",
+            "unlimited_ocr_mlx": "Unlimited-OCR (MLX)",
         }[value],
         required=True,
         width="stretch",
@@ -269,16 +330,32 @@ def upload_form() -> None:
         with left:
             if parser_library == "marker":
                 ocr = st.toggle("OCR", help="Use for scanned PDFs or images of text.")
-            else:
-                ocr = True
+            elif parser_library == "mistral_ocr":
+                ocr = st.toggle(
+                    "OCR",
+                    value=True,
+                    disabled=True,
+                    help="Mistral OCR always performs OCR.",
+                )
                 st.info(
                     "Mistral OCR 4.1 always performs OCR and returns paragraph-level boxes. "
                     "The API key stays in the backend."
                 )
+            else:
+                ocr = st.toggle(
+                    "OCR",
+                    value=True,
+                    disabled=True,
+                    help="Unlimited-OCR always performs OCR.",
+                )
+                st.info(
+                    "Unlimited-OCR runs locally with MLX on Apple Silicon. "
+                    "The first run downloads the model from Hugging Face."
+                )
             draw = st.toggle("Draw bounding boxes", value=True)
             draw_chars = st.toggle(
                 "Draw character boxes",
-                disabled=parser_library == "mistral_ocr",
+                disabled=parser_library != "marker",
                 help="True character boxes are available for embedded PDF text.",
             )
             first_page = 1
@@ -295,19 +372,19 @@ def upload_form() -> None:
                 "Mode",
                 ["fast", "balanced"],
                 index=1 if ocr else 0,
-                disabled=parser_library == "mistral_ocr",
-                help="Processing modes apply to Marker; Mistral uses its hosted OCR model.",
+                disabled=parser_library != "marker",
+                help="Processing modes apply to Marker; the other services use their own OCR models.",
             )
             backend = st.selectbox(
                 "OCR backend",
                 ["llamacpp", "vllm"],
-                disabled=not ocr or parser_library == "mistral_ocr",
+                disabled=not ocr or parser_library != "marker",
                 help="Use llamacpp on macOS and vllm on NVIDIA systems.",
             )
             helper_device = st.selectbox(
                 "OCR helper device",
                 ["cpu", "cuda"],
-                disabled=not ocr or parser_library == "mistral_ocr",
+                disabled=not ocr or parser_library != "marker",
             )
         submitted = st.form_submit_button("Process document", type="primary", width="stretch")
 
@@ -316,8 +393,8 @@ def upload_form() -> None:
     if uploaded is None:
         st.warning("Choose a PDF or Excel file first.")
         return
-    if parser_library == "mistral_ocr" and not uploaded.name.lower().endswith(".pdf"):
-        st.warning("Mistral OCR accepts PDFs here. Select Marker to process an Excel workbook.")
+    if parser_library != "marker" and not uploaded.name.lower().endswith(".pdf"):
+        st.warning("The selected OCR service accepts PDFs here. Select Marker for an Excel workbook.")
         return
     if not draw and parser_library == "marker":
         st.warning("Draw is disabled, so the result will contain JSON but no visual preview.")

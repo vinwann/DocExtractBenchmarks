@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 InferenceBackend = Literal["vllm", "llamacpp"]
 ProcessingMode = Literal["fast", "balanced"]
 HelperDevice = Literal["cpu", "cuda"]
-ParserLibrary = Literal["marker", "mistral_ocr"]
+ParserLibrary = Literal["marker", "mistral_ocr", "unlimited_ocr_mlx"]
 JobState = Literal["queued", "running", "succeeded", "failed"]
 
 
