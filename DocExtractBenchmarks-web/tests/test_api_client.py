@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from api_client import BackendClient, BackendError
-from app import backend_page_range, decode_json_artifact
+from app import backend_page_range, decode_json_artifact, extracted_pages, image_page_index
 
 
 def test_health_and_job_status() -> None:
@@ -53,3 +53,41 @@ def test_inline_artifact_url() -> None:
 
 def test_decode_json_artifact() -> None:
     assert decode_json_artifact(b'{"pages": [{"page_id": 0}]}') == {"pages": [{"page_id": 0}]}
+
+
+def test_marker_pages_are_normalized_for_split_view() -> None:
+    pages = extracted_pages(
+        {
+            "pages": [
+                {
+                    "page_id": 3,
+                    "lines": [{"text": "First line"}, {"text": "Second line"}],
+                }
+            ]
+        }
+    )
+
+    assert pages[3]["text"] == "First line\nSecond line"
+    assert pages[3]["markdown"] == ""
+
+
+def test_mistral_pages_use_reading_order_blocks() -> None:
+    pages = extracted_pages(
+        {
+            "pages": [
+                {
+                    "index": 5,
+                    "markdown": "**Heading**",
+                    "blocks": [{"content": "Heading"}, {"content": "Body"}],
+                }
+            ]
+        }
+    )
+
+    assert pages[5]["text"] == "Heading\n\nBody"
+    assert pages[5]["markdown"] == "**Heading**"
+
+
+def test_generated_image_name_contains_page_index() -> None:
+    assert image_page_index("report/annotated_pages/page_12.png") == 12
+    assert image_page_index("report/preview.png") is None

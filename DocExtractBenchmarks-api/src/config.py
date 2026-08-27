@@ -4,7 +4,10 @@ import os
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 DEFAULT_INPUT_PATH = PROJECT_ROOT / "Resources"
 DEFAULT_OUTPUT_PATH = PROJECT_ROOT / "evaluations"
 DATA_PATH = PROJECT_ROOT / ".data"

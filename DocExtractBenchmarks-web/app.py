@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Any
@@ -13,6 +14,7 @@ from api_client import BackendClient, BackendError
 
 DEFAULT_BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
 TERMINAL_STATES = {"succeeded", "failed"}
+PAGE_IMAGE_PATTERN = re.compile(r"page_(\d+)\.png$", re.IGNORECASE)
 
 
 def initialize_state() -> None:
@@ -63,6 +65,100 @@ def decode_json_artifact(data: bytes) -> Any:
     return json.loads(data.decode("utf-8"))
 
 
+def image_page_index(path: str) -> int | None:
+    """Read the zero-based document page index from a generated PNG name."""
+    match = PAGE_IMAGE_PATTERN.search(PurePosixPath(path).name)
+    return int(match.group(1)) if match else None
+
+
+def extracted_pages(payload: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    """Normalize Marker and Mistral page JSON for the split result viewer."""
+    normalized: dict[int, dict[str, Any]] = {}
+    for position, page in enumerate(payload.get("pages", [])):
+        page_index = int(page.get("index", page.get("page_id", position)))
+        markdown = page.get("markdown", "")
+        blocks = page.get("blocks") or []
+        if blocks:
+            text = "\n\n".join(
+                str(block.get("content", "")).strip() for block in blocks if str(block.get("content", "")).strip()
+            )
+        else:
+            text = "\n".join(
+                str(line.get("text", "")).strip() for line in page.get("lines", []) if str(line.get("text", "")).strip()
+            )
+        normalized[page_index] = {
+            "text": text or markdown,
+            "markdown": markdown,
+            "data": page,
+        }
+    return normalized
+
+
+def load_document_payload(job_id: str, paths: list[str]) -> dict[str, Any] | None:
+    """Load the first document-level JSON artifact for the visual result view."""
+    if not paths:
+        return None
+    try:
+        payload = decode_json_artifact(artifact_bytes(job_id, paths[0]))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        st.error(f"Could not display {PurePosixPath(paths[0]).name}: {error}")
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def render_page_comparison(
+    job_id: str,
+    image_paths: list[str],
+    document_payload: dict[str, Any],
+) -> None:
+    """Show one annotated page beside its corresponding extracted output."""
+    page_outputs = extracted_pages(document_payload)
+    images_by_page = {page_index: path for path in image_paths if (page_index := image_page_index(path)) is not None}
+    available_pages = sorted(set(images_by_page) | set(page_outputs))
+    if not available_pages:
+        return
+
+    selected_page = st.selectbox(
+        "Page",
+        available_pages,
+        format_func=lambda page: f"Page {page + 1}",
+        key=f"result-page-{job_id}",
+    )
+    left, right = st.columns(2, gap="large", border=True)
+    with left:
+        st.markdown("#### Bounding boxes")
+        image_path = images_by_page.get(selected_page)
+        if image_path:
+            image_data = artifact_bytes(job_id, image_path)
+            st.image(image_data, width="stretch")
+            st.download_button(
+                f"Download page {selected_page + 1}",
+                data=image_data,
+                file_name=PurePosixPath(image_path).name,
+                mime="image/png",
+                key=f"download-{job_id}-{image_path}",
+            )
+        else:
+            st.info("No PNG was generated for this page.")
+
+    with right:
+        st.markdown("#### Extracted output")
+        output = page_outputs.get(selected_page)
+        if not output:
+            st.info("No extracted page data was found for this image.")
+            return
+        text_tab, markdown_tab, json_tab = st.tabs(["Text Output", "Markdown", "Page JSON"])
+        with text_tab:
+            st.text(output["text"] or "No text was extracted from this page.")
+        with markdown_tab:
+            if output["markdown"]:
+                st.markdown(output["markdown"])
+            else:
+                st.info("This parser did not return Markdown for this page.")
+        with json_tab:
+            st.json(output["data"], expanded=False)
+
+
 def render_json_artifact(job_id: str, path: str, *, expanded: bool | int) -> None:
     """Fetch and display one generated JSON artifact."""
     try:
@@ -82,6 +178,7 @@ def render_results(job: dict[str, Any]) -> None:
     json_paths = [path for path in artifacts if path.lower().endswith(".json")]
     summary_paths = [path for path in json_paths if PurePosixPath(path).name == "summary.json"]
     document_json_paths = [path for path in json_paths if path not in summary_paths]
+    document_payload = load_document_payload(job_id, document_json_paths)
 
     st.success("Processing complete")
     if image_paths:
@@ -93,16 +190,10 @@ def render_results(job: dict[str, Any]) -> None:
             mime="application/zip",
             type="primary",
         )
-        for index, path in enumerate(image_paths, start=1):
-            image_data = artifact_bytes(job_id, path)
-            st.image(image_data, caption=f"Page {index}", width="stretch")
-            st.download_button(
-                f"Download page {index}",
-                data=image_data,
-                file_name=PurePosixPath(path).name,
-                mime="image/png",
-                key=f"download-{job_id}-{path}",
-            )
+        if document_payload:
+            render_page_comparison(job_id, image_paths, document_payload)
+        else:
+            st.info("Document JSON is unavailable, so extracted text cannot be paired with the page images.")
     else:
         st.info("No page images were generated. Enable Draw to receive annotated PNG files.")
 
@@ -112,10 +203,10 @@ def render_results(job: dict[str, Any]) -> None:
             render_json_artifact(job_id, path, expanded=2)
 
     if document_json_paths:
-        st.subheader("Document JSON")
-        for path in document_json_paths:
-            st.caption(PurePosixPath(path).name)
-            render_json_artifact(job_id, path, expanded=False)
+        with st.expander("Complete document JSON"):
+            for path in document_json_paths:
+                st.caption(PurePosixPath(path).name)
+                render_json_artifact(job_id, path, expanded=False)
 
 
 @st.fragment(run_every=2.0)
@@ -153,6 +244,17 @@ def job_status() -> None:
 
 def upload_form() -> None:
     """Render upload and processing controls."""
+    parser_library = st.segmented_control(
+        "Parsing service",
+        ["marker", "mistral_ocr"],
+        default="marker",
+        format_func=lambda value: {
+            "marker": "Marker",
+            "mistral_ocr": "Mistral OCR 4.1",
+        }[value],
+        required=True,
+        width="stretch",
+    )
     page_scope = st.segmented_control(
         "Pages to process",
         ["All pages", "Single page", "Page range"],
@@ -165,10 +267,18 @@ def upload_form() -> None:
         uploaded = st.file_uploader("Document", type=["pdf", "xlsx"])
         left, right = st.columns(2)
         with left:
-            ocr = st.toggle("OCR", help="Use for scanned PDFs or images of text.")
+            if parser_library == "marker":
+                ocr = st.toggle("OCR", help="Use for scanned PDFs or images of text.")
+            else:
+                ocr = True
+                st.info(
+                    "Mistral OCR 4.1 always performs OCR and returns paragraph-level boxes. "
+                    "The API key stays in the backend."
+                )
             draw = st.toggle("Draw bounding boxes", value=True)
             draw_chars = st.toggle(
                 "Draw character boxes",
+                disabled=parser_library == "mistral_ocr",
                 help="True character boxes are available for embedded PDF text.",
             )
             first_page = 1
@@ -181,23 +291,23 @@ def upload_form() -> None:
                 first_page = int(page_inputs.number_input("First page", min_value=1, value=1, step=1))
                 last_page = int(page_inputs.number_input("Last page", min_value=1, value=1, step=1))
         with right:
-            parser_library = st.selectbox(
-                "Parsing library",
-                ["marker"],
-                format_func=str.title,
-                help="Additional document parsing libraries can be added later.",
+            mode = st.selectbox(
+                "Mode",
+                ["fast", "balanced"],
+                index=1 if ocr else 0,
+                disabled=parser_library == "mistral_ocr",
+                help="Processing modes apply to Marker; Mistral uses its hosted OCR model.",
             )
-            mode = st.selectbox("Mode", ["fast", "balanced"], index=1 if ocr else 0)
             backend = st.selectbox(
                 "OCR backend",
                 ["llamacpp", "vllm"],
-                disabled=not ocr,
+                disabled=not ocr or parser_library == "mistral_ocr",
                 help="Use llamacpp on macOS and vllm on NVIDIA systems.",
             )
             helper_device = st.selectbox(
                 "OCR helper device",
                 ["cpu", "cuda"],
-                disabled=not ocr,
+                disabled=not ocr or parser_library == "mistral_ocr",
             )
         submitted = st.form_submit_button("Process document", type="primary", width="stretch")
 
@@ -206,7 +316,10 @@ def upload_form() -> None:
     if uploaded is None:
         st.warning("Choose a PDF or Excel file first.")
         return
-    if not draw:
+    if parser_library == "mistral_ocr" and not uploaded.name.lower().endswith(".pdf"):
+        st.warning("Mistral OCR accepts PDFs here. Select Marker to process an Excel workbook.")
+        return
+    if not draw and parser_library == "marker":
         st.warning("Draw is disabled, so the result will contain JSON but no visual preview.")
 
     try:
@@ -225,7 +338,7 @@ def upload_form() -> None:
     }
     if page_range is not None:
         options["page_range"] = page_range
-    if ocr:
+    if ocr and parser_library == "marker":
         options["inference_backend"] = backend
 
     try:

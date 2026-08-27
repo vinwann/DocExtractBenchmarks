@@ -5,11 +5,13 @@ from collections.abc import Callable
 from src.models import ExtractionOptions
 from src.services.base import ParserService
 from src.services.marker import MarkerParserService
+from src.services.mistral_ocr import MistralOCRService
 
 ParserFactory = Callable[[ExtractionOptions], ParserService]
 
 _PARSER_FACTORIES: dict[str, ParserFactory] = {
     "marker": MarkerParserService,
+    "mistral_ocr": MistralOCRService,
 }
 
 

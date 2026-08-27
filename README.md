@@ -12,8 +12,11 @@ DocExtractBenchmarks/
 └── DocExtractBenchmarks-web/  # Streamlit user interface
 ```
 
-Marker is currently the available parsing library. The backend service registry
-is designed so additional PDF or Excel parsing libraries can be added later.
+Two parsing services are available:
+
+- **Marker** processes PDF and XLSX files locally and can use Surya OCR.
+- **Mistral OCR 4.1** processes PDFs through Mistral's hosted API and returns
+  paragraph-level bounding boxes and confidence scores.
 
 ## Requirements
 
@@ -35,6 +38,28 @@ llama-server --version
 ```
 
 The first OCR run downloads the required model files from Hugging Face.
+
+To use Mistral OCR 4.1, copy the provided environment template:
+
+```bash
+cd DocExtractBenchmarks-api
+cp .env.example .env
+```
+
+Then put your key in `.env`:
+
+```dotenv
+MISTRAL_API_KEY=your_mistral_api_key
+```
+
+The backend reads this file on startup. You can optionally override the model:
+
+```dotenv
+MISTRAL_OCR_MODEL=mistral-ocr-4-1
+```
+
+Mistral OCR is a paid hosted API. Uploaded PDFs are sent to Mistral when that
+service is selected; Marker remains the local-processing option.
 
 ## Run the application
 
@@ -90,7 +115,7 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 ## Using the interface
 
 1. Upload a `.pdf` or `.xlsx` file.
-2. Select the parsing library. Marker is currently available.
+2. Select Marker or Mistral OCR 4.1 as the parsing service.
 3. Choose all pages, one page, or a page range.
 4. Enable OCR for scanned documents.
 5. Enable drawing for annotated page PNGs.
@@ -99,7 +124,8 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 
 The frontend polls the background job until processing completes, then shows:
 
-- Annotated page PNGs
+- A page-synchronized split viewer with the annotated PNG on the left and the
+  extracted text, Markdown, and page JSON on the right
 - A ZIP download containing all page images
 - Summary JSON
 - Document text and bounding-box JSON
@@ -140,6 +166,16 @@ uv run python -m src.cli "path/to/scanned.pdf" \
   --draw \
   --inference_backend llamacpp
 ```
+
+Mistral OCR 4.1 example (requires `MISTRAL_API_KEY`):
+
+```bash
+uv run python -m src.cli "path/to/document.pdf" \
+  --parser_library mistral_ocr \
+  --draw
+```
+
+Mistral OCR supports PDF input in this application. Use Marker for XLSX files.
 
 Page ranges passed to the CLI are zero-based:
 
