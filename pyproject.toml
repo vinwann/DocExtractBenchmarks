@@ -1,0 +1,11 @@
+[project]
+name = "audit-plain"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+	"google-genai>=1.0.0",
+	"marker-pdf[full]>=2.0.0",
+	"python-dotenv>=1.0.0",
+]
