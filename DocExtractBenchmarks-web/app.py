@@ -1,5 +1,6 @@
 """Streamlit interface for document extraction."""
 
+import json
 import os
 from io import BytesIO
 from pathlib import PurePosixPath
@@ -35,11 +36,6 @@ def artifact_bytes(job_id: str, path: str) -> bytes:
     return cache[key]
 
 
-def render_pdf(job_id: str, artifact_path: str) -> None:
-    """Embed the backend PDF URL using the browser's native viewer."""
-    st.iframe(client().artifact_url(job_id, artifact_path, inline=True), height=850)
-
-
 def backend_page_range(scope: str, first_page: int, last_page: int) -> str | None:
     """Convert human-friendly one-based pages to Marker's zero-based range."""
     if scope == "All pages":
@@ -54,7 +50,7 @@ def backend_page_range(scope: str, first_page: int, last_page: int) -> str | Non
 
 
 def image_archive(job_id: str, paths: list[str]) -> bytes:
-    """Create a ZIP containing all generated spreadsheet page images."""
+    """Create a ZIP containing all generated page images."""
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         for path in paths:
@@ -62,30 +58,34 @@ def image_archive(job_id: str, paths: list[str]) -> bytes:
     return output.getvalue()
 
 
+def decode_json_artifact(data: bytes) -> Any:
+    """Decode a UTF-8 JSON artifact for inline display."""
+    return json.loads(data.decode("utf-8"))
+
+
+def render_json_artifact(job_id: str, path: str, *, expanded: bool | int) -> None:
+    """Fetch and display one generated JSON artifact."""
+    try:
+        payload = decode_json_artifact(artifact_bytes(job_id, path))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        st.error(f"Could not display {PurePosixPath(path).name}: {error}")
+        return
+    st.json(payload, expanded=expanded)
+
+
 def render_results(job: dict[str, Any]) -> None:
     """Render visual artifacts and downloads for a completed job."""
     job_id = job["id"]
     filename = job["filename"]
     artifacts: list[str] = job.get("artifacts", [])
-    pdf_paths = [path for path in artifacts if path.lower().endswith(".pdf")]
     image_paths = [path for path in artifacts if path.lower().endswith(".png")]
     json_paths = [path for path in artifacts if path.lower().endswith(".json")]
+    summary_paths = [path for path in json_paths if PurePosixPath(path).name == "summary.json"]
+    document_json_paths = [path for path in json_paths if path not in summary_paths]
 
     st.success("Processing complete")
-    if filename.lower().endswith(".pdf") and pdf_paths:
-        selected_pdf = pdf_paths[0]
-        pdf_data = artifact_bytes(job_id, selected_pdf)
-        st.subheader("Processed PDF")
-        st.download_button(
-            "Download processed PDF",
-            data=pdf_data,
-            file_name=PurePosixPath(selected_pdf).name,
-            mime="application/pdf",
-            type="primary",
-        )
-        render_pdf(job_id, selected_pdf)
-    elif filename.lower().endswith(".xlsx") and image_paths:
-        st.subheader(f"Processed spreadsheet pages ({len(image_paths)})")
+    if image_paths:
+        st.subheader(f"Processed pages ({len(image_paths)})")
         st.download_button(
             "Download all images as ZIP",
             data=image_archive(job_id, image_paths),
@@ -104,18 +104,18 @@ def render_results(job: dict[str, Any]) -> None:
                 key=f"download-{job_id}-{path}",
             )
     else:
-        st.info("No visual artifact was generated. Enable Draw to receive an annotated PDF or spreadsheet images.")
+        st.info("No page images were generated. Enable Draw to receive annotated PNG files.")
 
-    if json_paths:
-        with st.expander("Extraction data"):
-            for path in json_paths:
-                st.download_button(
-                    f"Download {PurePosixPath(path).name}",
-                    data=artifact_bytes(job_id, path),
-                    file_name=PurePosixPath(path).name,
-                    mime="application/json",
-                    key=f"json-{job_id}-{path}",
-                )
+    if summary_paths:
+        st.subheader("Summary JSON")
+        for path in summary_paths:
+            render_json_artifact(job_id, path, expanded=2)
+
+    if document_json_paths:
+        st.subheader("Document JSON")
+        for path in document_json_paths:
+            st.caption(PurePosixPath(path).name)
+            render_json_artifact(job_id, path, expanded=False)
 
 
 @st.fragment(run_every=2.0)
@@ -181,6 +181,12 @@ def upload_form() -> None:
                 first_page = int(page_inputs.number_input("First page", min_value=1, value=1, step=1))
                 last_page = int(page_inputs.number_input("Last page", min_value=1, value=1, step=1))
         with right:
+            parser_library = st.selectbox(
+                "Parsing library",
+                ["marker"],
+                format_func=str.title,
+                help="Additional document parsing libraries can be added later.",
+            )
             mode = st.selectbox("Mode", ["fast", "balanced"], index=1 if ocr else 0)
             backend = st.selectbox(
                 "OCR backend",
@@ -210,6 +216,7 @@ def upload_form() -> None:
         return
 
     options = {
+        "parser_library": parser_library,
         "ocr": str(ocr).lower(),
         "draw": str(draw).lower(),
         "draw_chars": str(draw_chars).lower(),

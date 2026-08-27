@@ -1,4 +1,4 @@
-"""Marker converter and local OCR backend configuration."""
+"""Marker converter and local OCR inference configuration."""
 
 import os
 import shutil
@@ -7,7 +7,7 @@ from marker.converters.pdf import PdfConverter
 from marker.models import create_model_dict
 from marker.util import parse_range_str
 
-from app.domain import ExtractionOptions, InferenceBackend
+from src.models import ExtractionOptions, InferenceBackend
 
 
 def choose_inference_backend(requested_backend: InferenceBackend | None) -> InferenceBackend | None:
@@ -47,4 +47,8 @@ def create_converter(options: ExtractionOptions) -> tuple[PdfConverter, str | No
     if options.page_range:
         config["page_range"] = parse_range_str(options.page_range)
 
-    return PdfConverter(artifact_dict=create_model_dict(inference_backend=backend), config=config), backend
+    converter = PdfConverter(
+        artifact_dict=create_model_dict(inference_backend=backend),
+        config=config,
+    )
+    return converter, backend

@@ -3,6 +3,15 @@
 This FastAPI backend extracts text and bounding boxes from PDF and XLSX files.
 Long-running extraction is handled by a serialized background job queue so the
 HTTP request returns immediately and local OCR models do not compete for memory.
+Document parsing is selected through a service registry. Marker is currently
+available as `parser_library=marker`; additional libraries can be added under
+`src/services/` without changing the job API.
+All shared request, job-state, response, and option models are Pydantic models
+defined in `src/models.py`.
+
+Marker-specific code is isolated under `src/services/marker/`: `service.py`
+implements the parser interface, `backends.py` configures Marker and Surya OCR,
+and `artifacts.py` extracts bounding boxes and renders annotated page images.
 
 ## Start the server
 
@@ -10,7 +19,7 @@ Install dependencies and start the development server from `BE`:
 
 ```bash
 uv sync
-uv run uvicorn app.main:app --reload
+uv run uvicorn src.main:app --reload
 ```
 
 Open the interactive API at <http://127.0.0.1:8000/docs> or check health:
@@ -24,6 +33,7 @@ Upload a document. The response is `202 Accepted` with a job ID:
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/jobs \
   -F 'file=@Resources/example.pdf' \
+  -F 'parser_library=marker' \
   -F 'draw=true' \
   -F 'draw_chars=true'
 ```
@@ -62,7 +72,7 @@ API. It evaluates supported files in `Resources/` and saves results in
 Run the default batch evaluation from `BE`:
 
 ```bash
-uv run main.py
+uv run python -m src.cli
 ```
 
 The script recursively finds `.pdf` and `.xlsx` files under `Resources/`, mirrors their folder structure under `evaluations/`, and writes one JSON file per source document.
@@ -70,26 +80,27 @@ The script recursively finds `.pdf` and `.xlsx` files under `Resources/`, mirror
 Evaluate a single file or another folder:
 
 ```bash
-uv run main.py "Resources/DocExtractSourcepack/K1X/2024 K-1s_5_Redacted.pdf"
-uv run main.py path/to/folder --output_dir evaluations
+uv run python -m src.cli "Resources/DocExtractSourcepack/K1X/2024 K-1s_5_Redacted.pdf"
+uv run python -m src.cli path/to/folder --output_dir evaluations
 ```
 
 Optional flags:
 
 ```bash
-uv run main.py --page_range "0,2-4"
-uv run main.py --draw
-uv run main.py --draw_chars
-uv run main.py --mode balanced
-uv run main.py --ocr --draw --mode balanced
-uv run main.py --ocr --draw --inference_backend llamacpp
+uv run python -m src.cli --page_range "0,2-4"
+uv run python -m src.cli --draw
+uv run python -m src.cli --parser_library marker --draw
+uv run python -m src.cli --draw_chars
+uv run python -m src.cli --mode balanced
+uv run python -m src.cli --ocr --draw --mode balanced
+uv run python -m src.cli --ocr --draw --inference_backend llamacpp
 ```
 
-`--draw` saves annotated page PNGs for spreadsheets. For PDFs it builds a
-combined annotated PDF and then removes the intermediate page PNGs. Blue boxes
-show extracted line bounds. `--draw_chars` also overlays red character boxes.
-When drawing is enabled, `summary.json` includes the applicable
-`annotated_pages` or `annotated_pdf` path for each file.
+`--draw` saves every processed PDF or spreadsheet page as an annotated PNG.
+Blue boxes show extracted line bounds. `--draw_chars` also overlays red
+character boxes. When drawing is enabled, `summary.json` includes the
+`annotated_pages` directory for each file. Combined annotated PDFs are not
+created.
 
 Use `--ocr` for scanned documents or files without a usable embedded text layer.
 OCR results usually include block-level boxes and text, not per-character boxes.
@@ -106,8 +117,8 @@ If OCR fails with CUDA out-of-memory, the script now keeps Surya helper models
 on CPU by default. Try a single page first:
 
 ```bash
-uv run main.py "path/to/file.pdf" --ocr --draw --page_range 0
-uv run main.py "path/to/file.pdf" --ocr --draw --page_range 0 --inference_backend llamacpp
+uv run python -m src.cli "path/to/file.pdf" --ocr --draw --page_range 0
+uv run python -m src.cli "path/to/file.pdf" --ocr --draw --page_range 0 --inference_backend llamacpp
 ```
 
 If the script says neither Docker nor `llama-server` was found, install one OCR

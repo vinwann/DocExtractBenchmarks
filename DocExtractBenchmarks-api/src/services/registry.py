@@ -1,0 +1,28 @@
+"""Registry for available document parsing services."""
+
+from collections.abc import Callable
+
+from src.models import ExtractionOptions
+from src.services.base import ParserService
+from src.services.marker import MarkerParserService
+
+ParserFactory = Callable[[ExtractionOptions], ParserService]
+
+_PARSER_FACTORIES: dict[str, ParserFactory] = {
+    "marker": MarkerParserService,
+}
+
+
+def available_parser_libraries() -> tuple[str, ...]:
+    """Return parser identifiers accepted by the service layer."""
+    return tuple(_PARSER_FACTORIES)
+
+
+def create_parser_service(options: ExtractionOptions) -> ParserService:
+    """Create the parser selected in the request options."""
+    try:
+        factory = _PARSER_FACTORIES[options.parser_library]
+    except KeyError as error:
+        supported = ", ".join(available_parser_libraries())
+        raise ValueError(f"Unknown parser library '{options.parser_library}'. Supported: {supported}") from error
+    return factory(options)

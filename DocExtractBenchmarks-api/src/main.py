@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import router
-from app.jobs import job_manager
+from src.api import router
+from src.jobs import job_manager
 
 
 @asynccontextmanager

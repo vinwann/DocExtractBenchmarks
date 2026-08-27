@@ -1,4 +1,4 @@
-"""Extract bounding-box data and render annotated artifacts."""
+"""Extract Marker bounding-box data and render annotated artifacts."""
 
 import json
 from pathlib import Path
@@ -16,7 +16,12 @@ def extract_pages(document: Any) -> list[dict[str, Any]]:
     """Convert a Marker document into serializable line and character data."""
     pages = []
     for page in document.pages:
-        page_data = {"page_id": page.page_id, "page_polygon": page.polygon.polygon, "page_bbox": page.polygon.bbox, "lines": []}
+        page_data = {
+            "page_id": page.page_id,
+            "page_polygon": page.polygon.polygon,
+            "page_bbox": page.polygon.bbox,
+            "lines": [],
+        }
         for block in page.children or []:
             if block.removed:
                 continue
@@ -49,7 +54,12 @@ def extract_pages(document: Any) -> list[dict[str, Any]]:
                     if character is None or character.removed or character.block_type != BlockTypes.Char:
                         continue
                     characters.append(
-                        {"id": str(character.id), "text": character.text, "polygon": character.polygon.polygon, "bbox": character.polygon.bbox}
+                        {
+                            "id": str(character.id),
+                            "text": character.text,
+                            "polygon": character.polygon.polygon,
+                            "bbox": character.polygon.bbox,
+                        }
                     )
             page_data["lines"].append(
                 {
@@ -79,31 +89,34 @@ def _scaled_bbox(page: Any, polygon: Any, image_size: tuple[int, int]) -> list[i
 
 
 def draw_annotations(
-    document: Any, pages: list[dict[str, Any]], output_dir: Path, file_stem: str, draw_chars: bool, is_spreadsheet: bool
-) -> dict[str, str | None]:
-    """Render PNG-only XLSX output or a PDF with temporary PNG cleanup."""
+    document: Any,
+    pages: list[dict[str, Any]],
+    output_dir: Path,
+    draw_chars: bool,
+) -> dict[str, str]:
+    """Render every processed document page as an annotated PNG."""
     image_dir = output_dir / "annotated_pages"
     image_dir.mkdir(parents=True, exist_ok=True)
-    images = []
+
+    for old_pdf in image_dir.glob("*_annotated.pdf"):
+        old_pdf.unlink()
+
     for page, page_data in zip(document.pages, pages, strict=True):
         image = page.get_image().copy()
         drawing = ImageDraw.Draw(image)
         for line in page_data["lines"]:
-            drawing.rectangle(_scaled_bbox(page, line["polygon"], image.size), outline=LINE_BOX_COLOR, width=2)
+            drawing.rectangle(
+                _scaled_bbox(page, line["polygon"], image.size),
+                outline=LINE_BOX_COLOR,
+                width=2,
+            )
             if draw_chars:
                 for character in line["chars"]:
-                    drawing.rectangle(_scaled_bbox(page, character["polygon"], image.size), outline=CHAR_BOX_COLOR, width=1)
-        image_path = image_dir / f"page_{page.page_id}.png"
-        image.save(image_path)
-        images.append(image.convert("RGB"))
+                    drawing.rectangle(
+                        _scaled_bbox(page, character["polygon"], image.size),
+                        outline=CHAR_BOX_COLOR,
+                        width=1,
+                    )
+        image.save(image_dir / f"page_{page.page_id}.png")
 
-    pdf_path = image_dir / f"{file_stem}_annotated.pdf"
-    if images and not is_spreadsheet:
-        first_image, *remaining_images = images
-        first_image.save(pdf_path, save_all=True, append_images=remaining_images, resolution=150.0)
-    elif pdf_path.exists():
-        pdf_path.unlink()
-    if not is_spreadsheet:
-        for image_path in image_dir.glob("page_*.png"):
-            image_path.unlink()
-    return {"annotated_pages": str(image_dir) if is_spreadsheet else None, "annotated_pdf": str(pdf_path) if pdf_path.exists() else None}
+    return {"annotated_pages": str(image_dir)}

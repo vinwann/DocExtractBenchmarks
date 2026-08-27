@@ -1,42 +1,17 @@
-"""Single-worker extraction job manager."""
-
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 from uuid import uuid4
 
-from app.config import JOB_OUTPUT_PATH, UPLOAD_PATH
-from app.domain import ExtractionOptions
-from app.extraction import process_input
-
-JobState = Literal["queued", "running", "succeeded", "failed"]
+from src.config import JOB_OUTPUT_PATH, UPLOAD_PATH
+from src.extraction import process_input
+from src.models import ExtractionOptions, Job
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-@dataclass(slots=True)
-class Job:
-    """Mutable internal job state guarded by the manager lock."""
-
-    id: str
-    filename: str
-    input_path: Path
-    output_path: Path
-    options: ExtractionOptions
-    status: JobState = "queued"
-    created_at: datetime = field(default_factory=_now)
-    started_at: datetime | None = None
-    completed_at: datetime | None = None
-    current_file: str | None = None
-    processed_files: int = 0
-    total_files: int = 1
-    result: dict[str, Any] | None = None
-    error: str | None = None
 
 
 class JobManager:

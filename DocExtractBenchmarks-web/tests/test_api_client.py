@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from api_client import BackendClient, BackendError
-from app import backend_page_range
+from app import backend_page_range, decode_json_artifact
 
 
 def test_health_and_job_status() -> None:
@@ -49,3 +49,7 @@ def test_inline_artifact_url() -> None:
     url = client.artifact_url("job-1", "folder/report file.pdf", inline=True)
 
     assert url == "http://backend:8000/api/v1/jobs/job-1/artifacts/folder/report%20file.pdf?inline=true"
+
+
+def test_decode_json_artifact() -> None:
+    assert decode_json_artifact(b'{"pages": [{"page_id": 0}]}') == {"pages": [{"page_id": 0}]}

@@ -114,8 +114,8 @@ unfixable = []
 # --- Rule-Specific Configurations ---
 
 [lint.isort]
-# Define your project's root package(s) as first-party. Adjust "app" if needed.
-known-first-party = ["app", "apiv1"]
+# Define the backend package as first-party.
+known-first-party = ["src"]
 # Combine "as" imports on the same line (e.g., import os, sys -> import os\nimport sys)
 combine-as-imports = true
 

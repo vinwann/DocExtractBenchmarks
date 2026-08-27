@@ -3,15 +3,16 @@
 import argparse
 from pathlib import Path
 
-from app.config import DEFAULT_INPUT_PATH, DEFAULT_OUTPUT_PATH
-from app.domain import ExtractionOptions
-from app.extraction import process_input
+from src.config import DEFAULT_INPUT_PATH, DEFAULT_OUTPUT_PATH
+from src.extraction import process_input
+from src.models import ExtractionOptions
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Create the CLI parser."""
     parser = argparse.ArgumentParser()
     parser.add_argument("input", nargs="?", default=str(DEFAULT_INPUT_PATH))
+    parser.add_argument("--parser_library", choices=["marker"], default="marker")
     parser.add_argument("--output_dir", default=str(DEFAULT_OUTPUT_PATH))
     parser.add_argument("--page_range", default=None)
     parser.add_argument("--mode", choices=["fast", "balanced"], default=None)
@@ -27,6 +28,7 @@ def main() -> int:
     """Run a synchronous extraction from the terminal."""
     args = build_parser().parse_args()
     options = ExtractionOptions(
+        parser_library=args.parser_library,
         ocr=args.ocr,
         draw=args.draw,
         draw_chars=args.draw_chars,
@@ -52,3 +54,7 @@ def main() -> int:
     print(f"Saved summary: {summary['summary_path']}")
     print(f"Done: {summary['successful_files']} succeeded, {summary['failed_files']} failed")
     return 0 if summary["failed_files"] == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

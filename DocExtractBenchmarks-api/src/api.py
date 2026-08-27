@@ -5,10 +5,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 
-from app.config import SUPPORTED_EXTENSIONS
-from app.domain import ExtractionOptions
-from app.jobs import job_manager
-from app.schemas import HealthResponse, JobResponse
+from src.config import SUPPORTED_EXTENSIONS
+from src.jobs import job_manager
+from src.models import ExtractionOptions, HealthResponse, JobResponse
 
 router = APIRouter()
 
@@ -22,6 +21,7 @@ def health() -> HealthResponse:
 @router.post("/api/v1/jobs", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_job(
     file: Annotated[UploadFile, File(description="PDF or XLSX document")],
+    parser_library: Annotated[Literal["marker"], Form()] = "marker",
     ocr: Annotated[bool, Form()] = False,
     draw: Annotated[bool, Form()] = True,
     draw_chars: Annotated[bool, Form()] = False,
@@ -41,6 +41,7 @@ async def create_job(
         raise HTTPException(status_code=415, detail=f"Supported types: {supported}")
 
     options = ExtractionOptions(
+        parser_library=parser_library,
         ocr=ocr,
         draw=draw,
         draw_chars=draw_chars,
