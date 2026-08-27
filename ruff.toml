@@ -1,0 +1,147 @@
+# --- Core Settings ---
+
+# Increased line length for better readability with modern screens and type hints.
+line-length = 150
+
+# Target the specific Python version you're using.
+target-version = "py313"
+
+# Exclude common directories, virtual environments, and build artifacts.
+# Added common cache/temp dirs.
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".pytype",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    ".serverless", # Serverless Framework artifacts
+    ".aws-sam",    # AWS SAM artifacts
+    "cdk.out",     # AWS CDK artifacts
+    "*.egg-info",  # Packaging metadata
+    ".pytest_cache", # Pytest cache
+]
+
+# --- Formatter Configuration (using ruff format) ---
+[format]
+# Use double quotes for strings.
+quote-style = "double"
+# Use spaces for indentation (PEP 8 standard).
+indent-style = "space"
+# Don't skip magic trailing commas (helps with diffs).
+skip-magic-trailing-comma = false
+# Auto-detect line endings (good for cross-platform).
+line-ending = "auto"
+# Format code examples within docstrings.
+docstring-code-format = true
+
+# --- Linter Settings ---
+[lint]
+# Select a curated set of rules instead of ALL for better signal-to-noise ratio.
+# E, W: pycodestyle errors and warnings (essential style)
+# F: Pyflakes (detects basic errors like undefined names)
+# I: isort (import sorting)
+# UP: pyupgrade (modernizes syntax)
+# C90: McCabe complexity (already configured below)
+# N: pep8-naming (naming conventions)
+# D: pydocstyle (docstring conventions - configured for Google below)
+# ANN: flake8-annotations (type hint checks - essential for FastAPI/Pydantic)
+# B: flake8-bugbear (finds potential bugs and questionable design choices)
+# A: flake8-builtins (checks for shadowing builtins)
+# TID: flake8-tidy-imports (enforces consistent import styles, e.g., relative)
+# ARG: flake8-unused-arguments (finds unused function/method arguments)
+# SIM: flake8-simplify (suggests simplifications)
+# TRY: flake8-tryceratops (exception handling best practices)
+# PTH: flake8-use-pathlib (promotes pathlib over os module)
+select = [
+    "E", "W", "F", "I", "UP", "C90", "N", "D", "ANN", "B", "A", "TID", "ARG", "SIM", "TRY", "PTH"
+]
+
+# Ignore specific rules that are often too noisy, stylistic choices,
+# or conflict with common patterns (like FastAPI dependencies).
+ignore = [
+    # --- Docstring Ignores ---
+    "D100", # Missing docstring in public module (often okay for simple modules/scripts)
+    "D104", # Missing docstring in public package (__init__.py - handled per-file)
+    "D107", # Missing docstring in __init__ (often redundant)
+    "D401", # First line should be in imperative mood (Google style often uses 3rd person "Returns")
+    "D205", # 1 blank line required between summary line and description (can be fiddly)
+    "D212", # Multi-line docstring summary should start at the first line (style preference)
+    "D415", # First line should end with a period (minor style point)
+
+    # --- Annotation Ignores (Pragmatism) ---
+    "ANN101", # Missing type annotation for `self` (often boilerplate)
+    "ANN102", # Missing type annotation for `cls` (often boilerplate)
+    "ANN401", # Dynamically typed expressions (typing.Any) - Sometimes Any is necessary or pragmatic. Be mindful though!
+
+    # --- General/Stylistic Ignores ---
+    "E402",   # Module level import not at top of file (needed for setup/env loading sometimes)
+    "TRY003", # Avoid specifying long messages outside the exception class (descriptive messages are often good)
+    "TD002",  # Missing author in TODO (handled by git history)
+    "TD003",  # Missing issue link or ticket in TODO (project convention might differ)
+    "FIX002", # Line contains FIXME (similar to TODO)
+    "RET504", # Unnecessary variable assignment before `return` (can sometimes aid readability)
+    "PGH004", # Use specific rule codes in noqa directives (can be verbose)
+    "INP001", # Implicit namespace package (often fine, create __init__.py if structure is needed)
+    "COM812", # Missing trailing comma (Formatter handles this)
+    "ISC001", # Implicitly concatenated string on one line (formatter often handles/fixes this)
+
+    # --- Bugbear Ignores (Common Patterns/FastAPI) ---
+    "B008",   # Do not perform function calls in argument defaults (FastAPI `Depends` uses this heavily!) - **IMPORTANT for FastAPI**
+
+    # --- Simplify Ignores (Preference) ---
+    "SIM108", # Use ternary operator instead of if-else block (if-else can be clearer)
+]
+
+# Allow autofix for all fixable rules.
+fixable = ["ALL"]
+unfixable = []
+
+# --- Rule-Specific Configurations ---
+
+[lint.isort]
+# Define your project's root package(s) as first-party. Adjust "app" if needed.
+known-first-party = ["app", "apiv1"]
+# Combine "as" imports on the same line (e.g., import os, sys -> import os\nimport sys)
+combine-as-imports = true
+
+[lint.mccabe]
+# Set max complexity threshold (C901 rule). 10 is a common starting point.
+# Increase slightly if needed, but high complexity often indicates refactoring opportunities.
+max-complexity = 10
+
+[lint.pydocstyle]
+# Enforce Google-style docstrings.
+convention = "google"
+
+# --- Per-File Ignores ---
+# Target specific files or patterns for ignoring rules that don't apply there.
+[lint.per-file-ignores]
+# Allow re-exporting and missing docstrings in __init__.py files
+"__init__.py" = ["F401", "D104"]
+
+# Relax rules for test files
+"tests/**/*.py" = [
+    "S101",    # Allow `assert` statements
+    "D10",     # Allow missing docstrings (D100, D101, D102, D103)
+    "ANN",     # Allow missing type hints (tests often involve mocks/untyped fixtures)
+    "ARG001",  # Allow unused function arguments (common with fixtures)
+]
+
+# Relax rules for configuration files or scripts if needed
+"config.py" = ["ANN", "D100"]
+# "scripts/*.py" = ["D100", "T201"] # T201 is print statements

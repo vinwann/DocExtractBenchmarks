@@ -9,3 +9,8 @@ dependencies = [
 	"marker-pdf[full]>=2.0.0",
 	"python-dotenv>=1.0.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.16.4",
+]

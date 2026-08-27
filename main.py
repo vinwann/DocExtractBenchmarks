@@ -12,20 +12,6 @@ import os
 import shutil
 import sys
 from pathlib import Path
-
-# WeasyPrint loads Pango/GLib while converting spreadsheet files.  Homebrew's
-# libraries are not always visible to uv-managed Python installations on macOS.
-if sys.platform == "darwin":
-    for homebrew_lib in (Path("/opt/homebrew/lib"), Path("/usr/local/lib")):
-        if homebrew_lib.is_dir():
-            fallback_paths = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "").split(
-                os.pathsep
-            )
-            if str(homebrew_lib) not in fallback_paths:
-                os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = os.pathsep.join(
-                    [str(homebrew_lib), *filter(None, fallback_paths)]
-                )
-
 from bs4 import BeautifulSoup
 from PIL import ImageDraw
 
@@ -33,6 +19,17 @@ from marker.converters.pdf import PdfConverter
 from marker.models import create_model_dict
 from marker.schema import BlockTypes
 from marker.util import parse_range_str
+
+# WeasyPrint loads Pango/GLib while converting spreadsheet files.  Homebrew's
+# libraries are not always visible to uv-managed Python installations on macOS.
+if sys.platform == "darwin":
+    for homebrew_lib in (Path("/opt/homebrew/lib"), Path("/usr/local/lib")):
+        if homebrew_lib.is_dir():
+            fallback_paths = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "").split(os.pathsep)
+            if str(homebrew_lib) not in fallback_paths:
+                os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = os.pathsep.join([str(homebrew_lib), *filter(None, fallback_paths)])
+
+
 
 
 SUPPORTED_EXTENSIONS = {".pdf", ".xlsx"}
@@ -73,9 +70,7 @@ def extract_lines_and_chars(document):
                             "id": str(block.id),
                             "source": "surya_ocr",
                             "block_type": str(block.block_type),
-                            "text": BeautifulSoup(
-                                html, "html.parser"
-                            ).get_text(" ", strip=True),
+                            "text": BeautifulSoup(html, "html.parser").get_text(" ", strip=True),
                             "html": html,
                             "polygon": block.polygon.polygon,
                             "bbox": block.polygon.bbox,
@@ -126,9 +121,7 @@ def extract_lines_and_chars(document):
 
 
 def scale_bbox_to_image(page, polygon, image_size):
-    scaled_poly = page.polygon.__class__(polygon=polygon).rescale(
-        page.polygon.size, image_size
-    )
+    scaled_poly = page.polygon.__class__(polygon=polygon).rescale(page.polygon.size, image_size)
     return [int(v) for v in scaled_poly.bbox]
 
 
@@ -235,11 +228,7 @@ def evaluate_file(
             create_annotated_pdf=not is_spreadsheet,
         )
 
-    total_chars = sum(
-        len(line["chars"])
-        for page in pages_out
-        for line in page["lines"]
-    )
+    total_chars = sum(len(line["chars"]) for page in pages_out for line in page["lines"])
     total_lines = sum(len(page["lines"]) for page in pages_out)
     result = {
         "file": str(input_path),
@@ -283,10 +272,7 @@ def choose_inference_backend(requested_backend: str | None) -> str | None:
 
 def validate_ocr_environment(backend: str | None) -> str | None:
     if backend == "vllm" and not shutil.which("docker"):
-        return (
-            "OCR backend vllm needs Docker, but docker was not found. "
-            "Install Docker with NVIDIA support or use --inference_backend llamacpp."
-        )
+        return "OCR backend vllm needs Docker, but docker was not found. Install Docker with NVIDIA support or use --inference_backend llamacpp."
 
     if backend == "llamacpp" and not shutil.which("llama-server"):
         return (
@@ -429,10 +415,7 @@ def main():
                 draw_chars=args.draw_chars,
             )
             results.append(result)
-            print(
-                f"  Saved {result['output']} "
-                f"({result['pages']} pages, {result['characters']} chars)"
-            )
+            print(f"  Saved {result['output']} ({result['pages']} pages, {result['characters']} chars)")
         except Exception as error:
             results.append(
                 {
