@@ -7,6 +7,7 @@ from src.services.base import ParserService
 from src.services.docling import DoclingParserService
 from src.services.marker import MarkerParserService
 from src.services.mistral_ocr import MistralOCRService
+from src.services.reducto import ReductoService
 from src.services.unlimited_ocr_mlx import UnlimitedOCRMLXService
 
 ParserFactory = Callable[[ExtractionOptions], ParserService]
@@ -16,6 +17,7 @@ _PARSER_FACTORIES: dict[str, ParserFactory] = {
     "mistral_ocr": MistralOCRService,
     "unlimited_ocr_mlx": UnlimitedOCRMLXService,
     "docling": DoclingParserService,
+    "reducto": ReductoService,
 }
 
 

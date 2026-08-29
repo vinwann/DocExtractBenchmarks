@@ -14,6 +14,7 @@ dependencies = [
 	"pypdfium2>=5.10.1",
 	"python-dotenv>=1.0.0",
 	"python-multipart>=0.0.32",
+	"reductoai>=0.22.0",
 	"uvicorn[standard]>=0.52.4",
 ]
 

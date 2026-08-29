@@ -306,13 +306,14 @@ def upload_form() -> None:
     """Render upload and processing controls."""
     parser_library = st.segmented_control(
         "Parsing service",
-        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling"],
+        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto"],
         default="marker",
         format_func=lambda value: {
             "marker": "Marker",
             "mistral_ocr": "Mistral OCR 4.1",
             "unlimited_ocr_mlx": "Unlimited-OCR (MLX)",
             "docling": "Docling",
+            "reducto": "Reducto",
         }[value],
         required=True,
         width="stretch",
@@ -337,6 +338,12 @@ def upload_form() -> None:
                     "Docling runs locally with layout and table-structure models. "
                     "The first run downloads models from Hugging Face."
                 )
+            elif parser_library == "reducto":
+                ocr = st.toggle(
+                    "OCR",
+                    help="Forces OCR-only extraction. Off uses Reducto's hybrid mode (OCR plus embedded PDF text).",
+                )
+                st.info("Reducto uploads the selected PDF to Reducto's hosted API. The API key stays in the backend.")
             elif parser_library == "mistral_ocr":
                 ocr = st.toggle(
                     "OCR",
