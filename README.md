@@ -12,13 +12,15 @@ DocExtractBenchmarks/
 └── DocExtractBenchmarks-web/  # Streamlit user interface
 ```
 
-Three parsing services are available:
+Four parsing services are available:
 
 - **Marker** processes PDF and XLSX files locally and can use Surya OCR.
 - **Mistral OCR 4.1** processes PDFs through Mistral's hosted API and returns
   paragraph-level bounding boxes and confidence scores.
 - **Unlimited-OCR (MLX)** processes PDFs locally on Apple Silicon using Baidu's
   Unlimited-OCR model and MLX Community weights.
+- **Docling** processes PDFs locally using IBM's Docling layout and
+  table-structure models, with optional OCR for scanned pages.
 
 ## Requirements
 
@@ -66,6 +68,10 @@ later runs and loaded once per backend process. Optional `.env` overrides are:
 UNLIMITED_OCR_MLX_MODEL=mlx-community/Unlimited-OCR-4bit
 UNLIMITED_OCR_MAX_TOKENS=8192
 ```
+
+Docling requires no API key and runs entirely locally. Its layout and
+table-structure models (and OCR engine weights, when OCR is enabled) download
+from Hugging Face on the first run and are cached for later runs.
 
 ## Run the application
 
@@ -121,8 +127,8 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 ## Using the interface
 
 1. Select a parsing service and page scope.
-2. Upload a `.pdf` or `.xlsx` file. Mistral OCR and Unlimited-OCR accept PDFs;
-   use Marker for Excel workbooks.
+2. Upload a `.pdf` or `.xlsx` file. Mistral OCR, Unlimited-OCR, and Docling
+   accept PDFs; use Marker for Excel workbooks.
 3. Configure the applicable extraction and visualization settings.
 4. Select **Process document**.
 
@@ -133,11 +139,14 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 | **Marker** | Local | PDF and XLSX | Embedded PDF text, general extraction, and optional OCR |
 | **Mistral OCR 4.1** | Mistral hosted API | PDF | High-quality OCR and structured Markdown without local model requirements |
 | **Unlimited-OCR (MLX)** | Local Apple Silicon | PDF | Private local OCR using an MLX vision-language model |
+| **Docling** | Local | PDF | Table-structure recognition and Markdown export without local GPU requirements |
 
 Mistral uploads the selected PDF to Mistral and requires `MISTRAL_API_KEY`.
 Unlimited-OCR keeps document inference local, but its model weights are obtained
 from Hugging Face on the first run. The 4-bit model uses less unified memory
-than the BF16 model and is the recommended default.
+than the BF16 model and is the recommended default. Docling also keeps
+inference local and downloads its layout, table-structure, and (when OCR is
+enabled) OCR models from Hugging Face on the first run.
 
 ### Page selection
 
@@ -156,7 +165,7 @@ match its physical position in the PDF.
 
 | Setting | Applies to | Description |
 | --- | --- | --- |
-| **OCR** | Marker | Enables OCR for scans or image-only pages. It is always enabled for Mistral and Unlimited-OCR. |
+| **OCR** | Marker and Docling | Enables OCR for scans or image-only pages. It is always enabled for Mistral and Unlimited-OCR. |
 | **Mode: fast** | Marker | Prioritizes speed. Use it for simpler documents or quick checks. |
 | **Mode: balanced** | Marker | Uses the normal quality/speed tradeoff and is the recommended default when OCR is enabled. |
 | **OCR backend: llamacpp** | Marker OCR | Runs the OCR language-model component with llama.cpp; recommended on Apple Silicon. |
@@ -166,7 +175,7 @@ match its physical position in the PDF.
 
 Settings that do not apply to the selected parser remain visible but disabled.
 For example, **Mode**, **OCR backend**, and **OCR helper device** do not affect
-Mistral OCR or Unlimited-OCR.
+Mistral OCR, Unlimited-OCR, or Docling.
 
 ### Visualization settings
 
@@ -257,6 +266,25 @@ uv run python -m src.cli "path/to/document.pdf" \
 
 Start with one page because the first command downloads the model and local VLM
 inference is considerably heavier than ordinary embedded-text extraction.
+
+Docling example:
+
+```bash
+uv run python -m src.cli "path/to/document.pdf" \
+  --parser_library docling \
+  --draw
+```
+
+Docling example with OCR for scanned pages:
+
+```bash
+uv run python -m src.cli "path/to/scanned.pdf" \
+  --parser_library docling \
+  --ocr \
+  --draw
+```
+
+Docling supports PDF input in this application. Use Marker for XLSX files.
 
 Page ranges passed to the CLI are zero-based:
 

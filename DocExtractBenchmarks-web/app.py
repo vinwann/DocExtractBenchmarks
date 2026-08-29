@@ -306,12 +306,13 @@ def upload_form() -> None:
     """Render upload and processing controls."""
     parser_library = st.segmented_control(
         "Parsing service",
-        ["marker", "mistral_ocr", "unlimited_ocr_mlx"],
+        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling"],
         default="marker",
         format_func=lambda value: {
             "marker": "Marker",
             "mistral_ocr": "Mistral OCR 4.1",
             "unlimited_ocr_mlx": "Unlimited-OCR (MLX)",
+            "docling": "Docling",
         }[value],
         required=True,
         width="stretch",
@@ -330,6 +331,12 @@ def upload_form() -> None:
         with left:
             if parser_library == "marker":
                 ocr = st.toggle("OCR", help="Use for scanned PDFs or images of text.")
+            elif parser_library == "docling":
+                ocr = st.toggle("OCR", help="Use for scanned PDFs or images of text.")
+                st.info(
+                    "Docling runs locally with layout and table-structure models. "
+                    "The first run downloads models from Hugging Face."
+                )
             elif parser_library == "mistral_ocr":
                 ocr = st.toggle(
                     "OCR",

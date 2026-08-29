@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from src.models import ExtractionOptions
 from src.services.base import ParserService
+from src.services.docling import DoclingParserService
 from src.services.marker import MarkerParserService
 from src.services.mistral_ocr import MistralOCRService
 from src.services.unlimited_ocr_mlx import UnlimitedOCRMLXService
@@ -14,6 +15,7 @@ _PARSER_FACTORIES: dict[str, ParserFactory] = {
     "marker": MarkerParserService,
     "mistral_ocr": MistralOCRService,
     "unlimited_ocr_mlx": UnlimitedOCRMLXService,
+    "docling": DoclingParserService,
 }
 
 
