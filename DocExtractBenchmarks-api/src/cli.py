@@ -14,7 +14,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("input", nargs="?", default=str(DEFAULT_INPUT_PATH))
     parser.add_argument(
         "--parser_library",
-        choices=["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto"],
+        choices=["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai"],
         default="marker",
     )
     parser.add_argument("--output_dir", default=str(DEFAULT_OUTPUT_PATH))

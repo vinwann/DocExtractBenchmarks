@@ -306,7 +306,7 @@ def upload_form() -> None:
     """Render upload and processing controls."""
     parser_library = st.segmented_control(
         "Parsing service",
-        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto"],
+        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai"],
         default="marker",
         format_func=lambda value: {
             "marker": "Marker",
@@ -314,6 +314,7 @@ def upload_form() -> None:
             "unlimited_ocr_mlx": "Unlimited-OCR (MLX)",
             "docling": "Docling",
             "reducto": "Reducto",
+            "landing_ai": "LandingAI ADE",
         }[value],
         required=True,
         width="stretch",
@@ -355,7 +356,7 @@ def upload_form() -> None:
                     "Mistral OCR 4.1 always performs OCR and returns paragraph-level boxes. "
                     "The API key stays in the backend."
                 )
-            else:
+            elif parser_library == "unlimited_ocr_mlx":
                 ocr = st.toggle(
                     "OCR",
                     value=True,
@@ -366,6 +367,14 @@ def upload_form() -> None:
                     "Unlimited-OCR runs locally with MLX on Apple Silicon. "
                     "The first run downloads the model from Hugging Face."
                 )
+            else:
+                ocr = st.toggle(
+                    "OCR",
+                    value=True,
+                    disabled=True,
+                    help="LandingAI ADE always performs full document extraction.",
+                )
+                st.info("LandingAI uploads the selected PDF to its hosted ADE API. The API key stays in the backend.")
             draw = st.toggle("Draw bounding boxes", value=True)
             draw_chars = st.toggle(
                 "Draw character boxes",

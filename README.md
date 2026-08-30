@@ -12,7 +12,7 @@ DocExtractBenchmarks/
 └── DocExtractBenchmarks-web/  # Streamlit user interface
 ```
 
-Five parsing services are available:
+Six parsing services are available:
 
 - **Marker** processes PDF and XLSX files locally and can use Surya OCR.
 - **Mistral OCR 4.1** processes PDFs through Mistral's hosted API and returns
@@ -23,6 +23,8 @@ Five parsing services are available:
   table-structure models, with optional OCR for scanned pages.
 - **Reducto** processes PDFs through Reducto's hosted API and returns
   block-level bounding boxes grouped by page.
+- **LandingAI** processes PDFs through LandingAI's hosted Agentic Document
+  Extraction (ADE) API and returns element-level bounding boxes grouped by page.
 
 ## Requirements
 
@@ -85,6 +87,22 @@ Reducto is a paid hosted API. Uploaded PDFs are sent to Reducto when that
 service is selected; Marker, Unlimited-OCR, and Docling remain the
 local-processing options.
 
+To use LandingAI, put your key in `.env`:
+
+```dotenv
+LANDING_AI_API_KEY=your_landing_ai_api_key
+```
+
+You can optionally override the model:
+
+```dotenv
+LANDING_AI_MODEL=dpt-3-pro-latest
+```
+
+LandingAI is a paid hosted API. Uploaded PDFs are sent to LandingAI when that
+service is selected; Marker, Unlimited-OCR, and Docling remain the
+local-processing options.
+
 ## Run the application
 
 The backend and frontend run as separate processes. Keep both terminals open.
@@ -139,8 +157,8 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 ## Using the interface
 
 1. Select a parsing service and page scope.
-2. Upload a `.pdf` or `.xlsx` file. Mistral OCR, Unlimited-OCR, Docling, and
-   Reducto accept PDFs; use Marker for Excel workbooks.
+2. Upload a `.pdf` or `.xlsx` file. Mistral OCR, Unlimited-OCR, Docling,
+   Reducto, and LandingAI accept PDFs; use Marker for Excel workbooks.
 3. Configure the applicable extraction and visualization settings.
 4. Select **Process document**.
 
@@ -153,6 +171,7 @@ BACKEND_URL=http://localhost:9000 uv run streamlit run app.py
 | **Unlimited-OCR (MLX)** | Local Apple Silicon | PDF | Private local OCR using an MLX vision-language model |
 | **Docling** | Local | PDF | Table-structure recognition and Markdown export without local GPU requirements |
 | **Reducto** | Reducto hosted API | PDF | Production-grade layout, table, and figure extraction without local model requirements |
+| **LandingAI** | LandingAI hosted API | PDF | Agentic document extraction with fine-grained element grounding |
 
 Mistral uploads the selected PDF to Mistral and requires `MISTRAL_API_KEY`.
 Unlimited-OCR keeps document inference local, but its model weights are obtained
@@ -160,7 +179,8 @@ from Hugging Face on the first run. The 4-bit model uses less unified memory
 than the BF16 model and is the recommended default. Docling also keeps
 inference local and downloads its layout, table-structure, and (when OCR is
 enabled) OCR models from Hugging Face on the first run. Reducto uploads the
-selected PDF to Reducto and requires `REDUCTO_API_KEY`.
+selected PDF to Reducto and requires `REDUCTO_API_KEY`. LandingAI uploads the
+selected PDF to LandingAI and requires `LANDING_AI_API_KEY`.
 
 ### Page selection
 
@@ -179,7 +199,7 @@ match its physical position in the PDF.
 
 | Setting | Applies to | Description |
 | --- | --- | --- |
-| **OCR** | Marker, Docling, and Reducto | Enables OCR for scans or image-only pages. For Reducto it forces OCR-only extraction instead of the default hybrid mode. It is always enabled for Mistral and Unlimited-OCR. |
+| **OCR** | Marker, Docling, and Reducto | Enables OCR for scans or image-only pages. For Reducto it forces OCR-only extraction instead of the default hybrid mode. It is always enabled for Mistral, Unlimited-OCR, and LandingAI. |
 | **Mode: fast** | Marker | Prioritizes speed. Use it for simpler documents or quick checks. |
 | **Mode: balanced** | Marker | Uses the normal quality/speed tradeoff and is the recommended default when OCR is enabled. |
 | **OCR backend: llamacpp** | Marker OCR | Runs the OCR language-model component with llama.cpp; recommended on Apple Silicon. |
@@ -189,7 +209,7 @@ match its physical position in the PDF.
 
 Settings that do not apply to the selected parser remain visible but disabled.
 For example, **Mode**, **OCR backend**, and **OCR helper device** do not affect
-Mistral OCR, Unlimited-OCR, Docling, or Reducto.
+Mistral OCR, Unlimited-OCR, Docling, Reducto, or LandingAI.
 
 ### Visualization settings
 
@@ -309,6 +329,16 @@ uv run python -m src.cli "path/to/document.pdf" \
 ```
 
 Reducto supports PDF input in this application. Use Marker for XLSX files.
+
+LandingAI example (requires `LANDING_AI_API_KEY`):
+
+```bash
+uv run python -m src.cli "path/to/document.pdf" \
+  --parser_library landing_ai \
+  --draw
+```
+
+LandingAI supports PDF input in this application. Use Marker for XLSX files.
 
 Page ranges passed to the CLI are zero-based:
 

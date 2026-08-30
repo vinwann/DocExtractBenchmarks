@@ -611,6 +611,7 @@ dependencies = [
     { name = "docling" },
     { name = "fastapi" },
     { name = "google-genai" },
+    { name = "landingai-ade" },
     { name = "marker-pdf", extra = ["full"] },
     { name = "mistralai" },
     { name = "mlx-vlm" },
@@ -632,6 +633,7 @@ requires-dist = [
     { name = "docling", specifier = ">=2.99.0" },
     { name = "fastapi", specifier = ">=0.141.1" },
     { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "landingai-ade", specifier = ">=1.17.1" },
     { name = "marker-pdf", extras = ["full"], specifier = ">=2.0.0" },
     { name = "mistralai", specifier = ">=2.9.4" },
     { name = "mlx-vlm", specifier = ">=0.6.8" },
@@ -1265,6 +1267,23 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "landingai-ade"
+version = "1.17.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "distro" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "sniffio" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e6/3c/c4ba30bf9e1ad186f5db200b8c63167e41f80f0628e409854c618477b954/landingai_ade-1.17.1.tar.gz", hash = "sha256:fe476cb807270f16ffbd5e4b96e121b4a5ed8f817e3c3403be80243b7a0b5c34", size = 926015, upload-time = "2026-08-28T18:54:16.972Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/32/9a/821d04d3ac7760a34963e474f7876a8e1630a581c0fc15c963b8e475abbd/landingai_ade-1.17.1-py3-none-any.whl", hash = "sha256:f7e0e7bfaa8805046417db027ac52d47e63aa623bee4a2a7981c743150fa26c9", size = 137924, upload-time = "2026-08-28T18:54:15.592Z" },
 ]
 
 [[package]]
