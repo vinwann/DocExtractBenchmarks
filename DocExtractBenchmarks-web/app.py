@@ -306,7 +306,7 @@ def upload_form() -> None:
     """Render upload and processing controls."""
     parser_library = st.segmented_control(
         "Parsing service",
-        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai"],
+        ["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai", "qwen25_vl"],
         default="marker",
         format_func=lambda value: {
             "marker": "Marker",
@@ -315,6 +315,7 @@ def upload_form() -> None:
             "docling": "Docling",
             "reducto": "Reducto",
             "landing_ai": "LandingAI ADE",
+            "qwen25_vl": "Qwen2.5-VL-3B (local)",
         }[value],
         required=True,
         width="stretch",
@@ -367,6 +368,12 @@ def upload_form() -> None:
                     "Unlimited-OCR runs locally with MLX on Apple Silicon. "
                     "The first run downloads the model from Hugging Face."
                 )
+            elif parser_library == "qwen25_vl":
+                ocr = st.toggle("OCR", value=True, disabled=True)
+                st.info(
+                    "Qwen2.5-VL-3B runs locally on Apple Silicon. The first run downloads weights. "
+                    "Returns OCR text and drawing fields; bounding boxes are unavailable."
+                )
             else:
                 ocr = st.toggle(
                     "OCR",
@@ -375,7 +382,9 @@ def upload_form() -> None:
                     help="LandingAI ADE always performs full document extraction.",
                 )
                 st.info("LandingAI uploads the selected PDF to its hosted ADE API. The API key stays in the backend.")
-            draw = st.toggle("Draw bounding boxes", value=True)
+            draw = st.toggle(
+                "Draw bounding boxes", value=parser_library != "qwen25_vl", disabled=parser_library == "qwen25_vl"
+            )
             draw_chars = st.toggle(
                 "Draw character boxes",
                 disabled=parser_library != "marker",

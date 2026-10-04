@@ -8,6 +8,7 @@ from src.services.docling import DoclingParserService
 from src.services.landing_ai import LandingAIService
 from src.services.marker import MarkerParserService
 from src.services.mistral_ocr import MistralOCRService
+from src.services.qwen25_vl import Qwen25VLService
 from src.services.reducto import ReductoService
 from src.services.unlimited_ocr_mlx import UnlimitedOCRMLXService
 
@@ -20,6 +21,7 @@ _PARSER_FACTORIES: dict[str, ParserFactory] = {
     "docling": DoclingParserService,
     "reducto": ReductoService,
     "landing_ai": LandingAIService,
+    "qwen25_vl": Qwen25VLService,
 }
 
 

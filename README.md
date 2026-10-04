@@ -391,3 +391,27 @@ DocExtractBenchmarks-api/.data/
 These files, virtual environments, caches, and `.DS_Store` files are ignored by
 Git. Job status is currently held in memory, so restarting the backend loses the
 status records even though previously generated files remain on disk.
+
+## Local Qwen2.5-VL-3B-Instruct
+
+Select **Qwen2.5-VL-3B (local)** in the web app or run:
+
+```bash
+cd DocExtractBenchmarks-api
+uv run python -m src.cli /path/to/drawing.pdf --parser_library qwen25_vl --page_range 0
+```
+
+Requires Apple Silicon with Metal access. Uses the MLX conversion
+`mlx-community/Qwen2.5-VL-3B-Instruct-4bit` by default; weights download from
+Hugging Face on first use, then inference runs locally without an API key.
+Set `QWEN25_VL_MODEL` to an alternative compatible MLX model or local weights
+path and `QWEN25_VL_MAX_TOKENS` to change the default 8192-token output limit.
+
+PDF pages are rendered at 144 DPI. Output includes Markdown, original model
+responses, and page-level `engineering` arrays for dimensions, tolerances,
+manufacturing features, materials and notes. The prompt requests visible
+callouts and feature associations only. These are model predictions requiring
+validation against your drawing dataset. No bounding boxes are fabricated;
+the viewer shows clean page images. Invalid/truncated JSON is retained as raw
+text with a `parse_error` field. This parser does not read native CAD/STEP files
+or match 2D callouts to 3D geometry.

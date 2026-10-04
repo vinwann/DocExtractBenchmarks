@@ -21,7 +21,9 @@ def health() -> HealthResponse:
 @router.post("/api/v1/jobs", response_model=JobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_job(
     file: Annotated[UploadFile, File(description="PDF or XLSX document")],
-    parser_library: Annotated[Literal["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai"], Form()] = "marker",
+    parser_library: Annotated[
+        Literal["marker", "mistral_ocr", "unlimited_ocr_mlx", "docling", "reducto", "landing_ai", "qwen25_vl"], Form()
+    ] = "marker",
     ocr: Annotated[bool, Form()] = False,
     draw: Annotated[bool, Form()] = True,
     draw_chars: Annotated[bool, Form()] = False,
